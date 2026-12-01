@@ -12,12 +12,24 @@ import { buildDossier } from './vendor/makefun-game.ts';
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+function tryChmod(path: string, mode: number): void {
+  // Best effort only: the grader's output root belongs to another user, so
+  // chmod on it (or on anything not ours) must never fail the run. Copied
+  // files already arrive world-readable from the read-only repository.
+  try {
+    chmodSync(path, mode);
+  } catch {
+    // Leave the mode as copied.
+  }
+}
+
 function fixPermissions(dir: string): void {
-  chmodSync(dir, 0o755);
   for (const name of readdirSync(dir).sort()) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) fixPermissions(path);
-    else chmodSync(path, 0o644);
+    if (statSync(path).isDirectory()) {
+      tryChmod(path, 0o755);
+      fixPermissions(path);
+    } else tryChmod(path, 0o644);
   }
 }
 
